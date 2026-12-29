@@ -1,0 +1,35 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>GROUP BY и HAVING: как найти товары с высокой выручкой | AV Studio</title><meta name="description" content="Один SQL-запрос может заменить ручной подсчёт выручки по сотням товаров. Но начинающие аналитики часто путают WHERE и HAVING: первый фильтрует исходные строки, второй — результаты группировки. На реальном примере посмотрим,…"><link rel="canonical" href="https://mgeksogen.github.io/av-studio/articles/sql-group-having.html"><link rel="alternate" type="application/rss+xml" href="https://mgeksogen.github.io/av-studio/rss.xml" title="AV Studio"><link rel="stylesheet" href="https://mgeksogen.github.io/av-studio/style.css"></head><body><header><div class="nav"><a href="https://mgeksogen.github.io/av-studio/" class="logo">AV<span> Studio</span></a><nav><a href="https://mgeksogen.github.io/av-studio/">Статьи</a><a href="https://mgeksogen.github.io/av-studio/rss.xml">RSS</a><a href="https://dzen.ru/av_studio">Дзен</a></nav></div></header><main><article class="article"><p class="eyebrow">SQL</p><h1>GROUP BY и HAVING: как найти товары с высокой выручкой</h1><p class="meta">3 минуты чтения</p><p><img src="https://mgeksogen.github.io/av-studio/assets/sql-group-having/00_cover.png" alt="Обложка" /></p>
+<p>Один SQL-запрос может заменить ручной подсчёт выручки по сотням товаров. Но начинающие аналитики часто путают WHERE и HAVING: первый фильтрует исходные строки, второй — результаты группировки. На реальном примере посмотрим, почему выбор правильного условия влияет на результат.</p>
+<h2>Подготовьте данные</h2>
+<p>Пример рассчитан на SQLite и PostgreSQL. В отдельной учебной базе создайте таблицу sales с названием товара product и суммой продажи amount. Оба поля обязательные; сумму будем хранить в целых денежных единицах.</p>
+<p>CREATE TABLE sales (product TEXT NOT NULL, amount INTEGER NOT NULL);</p>
+<p>INSERT INTO sales VALUES (&#x27;Чай&#x27;,120),(&#x27;Кофе&#x27;,400),(&#x27;Чай&#x27;,180),(&#x27;Кофе&#x27;,250),(&#x27;Какао&#x27;,100);</p>
+<p><img src="https://mgeksogen.github.io/av-studio/assets/sql-group-having/01_input.png" alt="Исходные продажи" /></p>
+<p><em>Исходные продажи</em></p>
+<p>У чая две покупки на 120 и 180, у кофе — 400 и 250, у какао — одна покупка на 100. Общая сумма всех продаж равна 1050. Запомните контрольное число, оно поможет обнаружить ошибку при группировке.</p>
+<h2>Сгруппируйте записи</h2>
+<p>Выполните запрос:</p>
+<p>SELECT product, SUM(amount) AS revenue</p>
+<p>FROM sales</p>
+<p>GROUP BY product</p>
+<p>ORDER BY revenue DESC;</p>
+<p>GROUP BY объединяет одинаковые значения product в группы. SUM вычисляет сумму чисел внутри каждой группы. ORDER BY сортирует результаты по выручке от большей к меньшей. Получим три строки: кофе 650, чай 300 и какао 100.</p>
+<p><img src="https://mgeksogen.github.io/av-studio/assets/sql-group-having/02_logic.png" alt="Как собираются группы" /></p>
+<p><em>Как собираются группы</em></p>
+<p>Не добавляйте в SELECT случайный столбец, который не участвует в группировке и не входит в агрегатную функцию. В PostgreSQL такой запрос обычно вызовет ошибку, а в некоторых диалектах результат может быть неоднозначным.</p>
+<h2>Отфильтруйте итоговые суммы</h2>
+<p>Допустим, бизнес-задача — найти товары с общей выручкой не менее 300. После GROUP BY добавьте HAVING:</p>
+<p>SELECT product, SUM(amount) AS revenue</p>
+<p>FROM sales</p>
+<p>GROUP BY product</p>
+<p>HAVING SUM(amount) &gt;= 300</p>
+<p>ORDER BY revenue DESC;</p>
+<p>В результате остаются кофе и чай. Какао не соответствует условию. Обратите внимание: ни одна отдельная покупка чая не достигла 300, но вместе они достигли нужного порога.</p>
+<p><img src="https://mgeksogen.github.io/av-studio/assets/sql-group-having/03_result.png" alt="Итог фильтра" /></p>
+<p><em>Итог фильтра</em></p>
+<h2>Почему WHERE даст другой ответ?</h2>
+<p>Если вместо HAVING записать WHERE amount &gt;= 300, фильтр сработает до группировки. Из всех пяти исходных строк останется только покупка кофе на 400. Итоговый запрос покажет кофе с выручкой 400, что не отвечает первоначальному вопросу.</p>
+<p>WHERE полезен для другой задачи: например, выбрать продажи определённой даты, а затем сгруппировать только эти записи. HAVING нужен, когда ограничение относится к уже подсчитанному показателю. Оба условия могут присутствовать в одном запросе.</p>
+<h2>Самостоятельная практика</h2>
+<p>Добавьте продажу какао на 250. Повторите второй запрос. Теперь какао проходит порог с результатом 350. Проверьте, что сортировка ставит его между кофе и чаем, а общая выручка стала 1300.</p>
+<p>Для крупных отчётов сначала определите, что является единицей анализа: отдельный заказ, товар, клиент или месяц. Понимание уровня детализации защищает от неверного подсчёта и помогает правильно расположить условия. А контрольная сумма позволяет проверить, не потеряли ли вы часть записей.</p></article></main><footer>AV Studio · Практическое обучение аналитике и офисным программам.</footer></body></html>
